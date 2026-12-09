@@ -1,0 +1,14 @@
+{
+  "short_q_near_best": 16,
+  "short_goodput_at_q": 2.2489,
+  "short_useful_q0": 0.8027,
+  "short_useful_at_q": 0.9934,
+  "short_timeout_qmax": 0.6616,
+  "long_q_near_best": 4,
+  "long_goodput_at_q": 0.5741,
+  "long_useful_q0": 0.7897,
+  "long_useful_at_q": 0.8324,
+  "long_timeout_qmax": 0.3678,
+  "timeout_ticks": 150,
+  "dispatch_every": 8
+}

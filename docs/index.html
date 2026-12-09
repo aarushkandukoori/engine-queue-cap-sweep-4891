@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engine Queue Depth Sweep in a Toy Batching Engine</title>
+<style>
+body{font:17px/1.55 Georgia,serif;max-width:760px;margin:2.2rem auto;padding:0 1rem;color:#111}
+h1{font-size:1.7rem;margin-bottom:.2rem}h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #ccc}
+table{border-collapse:collapse}td{border:1px solid #bbb;padding:.25rem .6rem;font:15px ui-monospace,Menlo,monospace}
+img,video{max-width:100%;height:auto}.note{background:#f4f4f4;padding:.7rem 1rem;border-left:4px solid #999}
+a{color:#0b4f9c}footer{margin-top:2.5rem;color:#555;font-size:.9rem}
+</style></head><body>
+<h1>Engine Queue Depth Sweep in a Toy Batching Engine</h1>
+<p>A toy batching engine on synthetic data shows how the depth of its local queue trades empty batch slots against requests that age past their timeout, for two output length mixes.</p>
+<p class="note">A small toy illustration on synthetic data. Inspired by Novotny et al., Cap-and-Track: Optimizing LLM Inference Request Dispatch Across Shifting Capacity (arXiv:2611.24891).
+It is not a reproduction of that paper and does not use its data or results.</p>
+<h2>What the demo does</h2><p>A toy engine with 32 decode slots and a bounded local queue receives a fixed burst of requests every 8 ticks from an outside backlog that never runs dry. Requests over the queue limit are refused and wait outside for retry. Output lengths are drawn from a lognormal at admission and are hidden from the dispatcher. The timeout clock starts at engine admission. The script sweeps the queue cap from 0 to 512 requests for a short and a long synthetic output mix. For each cap it reports goodput in requests per tick (no normalizer), the busy share of slot-ticks, the share spent on requests that finished in time, the timeout share and the refusal share. It marks the smallest cap whose goodput is within 1% of the sweep maximum. All shares are bounded by 1 by construction, and the code checks this. Everything is a toy illustration on synthetic data.</p>
+<h2>What it showed (synthetic data, one toy setup)</h2>
+<table><tr><td>Short mix: smallest cap near best goodput (requests)</td><td>16</td></tr><tr><td>Short mix: goodput at that cap (requests per tick)</td><td>2.2489</td></tr><tr><td>Short mix: useful slot share with no queue</td><td>0.8027</td></tr><tr><td>Short mix: useful slot share at that cap</td><td>0.9934</td></tr><tr><td>Short mix: timeout share at largest cap</td><td>0.6616</td></tr><tr><td>Long mix: smallest cap near best goodput (requests)</td><td>4</td></tr><tr><td>Long mix: goodput at that cap (requests per tick)</td><td>0.5741</td></tr><tr><td>Long mix: useful slot share with no queue</td><td>0.7897</td></tr><tr><td>Long mix: useful slot share at that cap</td><td>0.8324</td></tr><tr><td>Long mix: timeout share at largest cap</td><td>0.3678</td></tr><tr><td>Request timeout (ticks)</td><td>150</td></tr><tr><td>Interval between request bursts (ticks)</td><td>8</td></tr></table>
+<ul><li>For the short synthetic output mix, goodput rose from 1.822 requests per tick with no queue to 2.249 at a cap of 16 requests, the smallest cap within 1% of the sweep best. Useful slot share went from 0.803 to 0.993.</li><li>For the short mix, a very deep queue hurt. At a cap of 512, goodput fell to 1.213 and the timeout share rose to 0.662, with average wait reaching 140.0 ticks against a 150 tick timeout.</li><li>For the long synthetic output mix, the smallest cap within 1% of best goodput was only 4 requests, with goodput 0.574 per tick and useful slot share rising from 0.790 to 0.832.</li><li>For the long mix, deeper queues raised the timeout share to 0.368 at caps of 128 and above, while goodput slipped to 0.553 per tick.</li><li>In both mixes the busy share reached 1.000, so in this toy a full batch did not by itself mean the slots were doing useful work.</li></ul>
+<p><img src="figure.png" alt="Figure from the demo run (synthetic data)"></p>
+
+<h2>Limits</h2><ul><li>This is a toy engine run on synthetic data that the code generates (lognormal output lengths), not the paper&#x27;s data, engine or workloads.</li><li>The output shows a single run per setting with no repeated seeds or error bars, so small differences between neighboring caps may be noise.</li><li>It illustrates the idea from the paper and is not a test of the paper&#x27;s method or results.</li></ul>
+<h2>A small project we could try</h2>
+<p><strong>Setting the engine queue cap when output lengths shift</strong>. When the output length mix shifts, does an engine-side queue cap counted in requests keep batches full without adding timeouts, or does a cap scaled by the engine&#x27;s recently measured completion rate hold up better without retuning?</p>
+<ol><li>Week 1: extend the toy with output length mixes that drift over time and slot counts that change, standing in for fleet resizes.</li><li>Week 2: compare a fixed request-count cap with a cap scaled by recent completion rate, holding one simple dispatcher fixed.</li><li>Week 3: repeat the sweep on a single-GPU open-source serving engine with synthetic prompts and controlled output lengths.</li><li>Week 4: write a short note with failure-mode maps (cap versus length mix) and share the code.</li></ol>
+<p><a href="proposal.pdf">Proposal as a one-page PDF</a></p>
+<h2>Code</h2><p><a href="https://github.com/aarushkandukoori/engine-queue-cap-sweep-4891">https://github.com/aarushkandukoori/engine-queue-cap-sweep-4891</a> (MIT license). Run it with
+<code>python3 src/run_demo.py</code>.</p>
+<footer>Made by Aarush Kandukoori, Carnegie Mellon University. Contact: akanduko@andrew.cmu.edu</footer>
+</body></html>
